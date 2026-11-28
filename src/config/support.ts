@@ -16,13 +16,13 @@ export interface SupportConfig {
 }
 
 export const SUPPORT_CONFIG: SupportConfig = {
-  telegramUsername: "YOUR_USERNAME",
-  telegramUrl: "https://t.me/YOUR_USERNAME",
-  phoneNumber: "+251XXXXXXXXX",
-  phoneDisplay: "+251XXXXXXXXX",
+  telegramUsername: "@bekyT",
+  telegramUrl: "https://t.me/bekyT",
+  phoneNumber: "+251940395625",
+  phoneDisplay: "+251940395625",
   timezone: "Africa/Addis_Ababa",
-  workingDays: "Mon - Sat",
-  workingHours: "8:00 AM - 6:00 PM EAT",
+  workingDays: "Mon - Mon",
+  workingHours: "24 hours",
   startHour: 8,
   endHour: 18,
 };

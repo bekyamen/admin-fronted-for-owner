@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 
 interface RegisteredUser {
   id: string;
@@ -105,31 +106,46 @@ export default function AdminUsersPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchUsers}
-          disabled={loading}
-          className="btn-refresh"
-        >
-          {/* Refresh SVG */}
-          <svg
-            className={loading ? "animate-spin" : ""}
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <Link
+            href="/support"
+            className="btn-refresh"
+            style={{ textDecoration: "none", color: "#334155" }}
           >
-            <path d="M21 2v6h-6"/>
-            <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
-            <path d="M3 22v-6h6"/>
-            <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
-          </svg>
-          <span>Refresh</span>
-        </button>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>Support</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={fetchUsers}
+            disabled={loading}
+            className="btn-refresh"
+          >
+            {/* Refresh SVG */}
+            <svg
+              className={loading ? "animate-spin" : ""}
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 2v6h-6"/>
+              <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+              <path d="M3 22v-6h6"/>
+              <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
       </header>
 
       {/* ── Main Content Container ── */}

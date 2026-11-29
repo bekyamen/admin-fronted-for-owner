@@ -56,13 +56,16 @@ export default function AdminUsersPage() {
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState("");
 
-  // Broadcast Modal State
+  // Broadcast Modal & History State
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
   const [broadcastMessage, setBroadcastMessage] = useState("");
   const [targetAudience, setTargetAudience] = useState<"ALL" | "ADMINS" | "CASHIER">("ALL");
   const [broadcasting, setBroadcasting] = useState(false);
   const [broadcastError, setBroadcastError] = useState("");
   const [broadcastResult, setBroadcastResult] = useState<any>(null);
+  const [broadcasts, setBroadcasts] = useState<any[]>([]);
+  const [editingBroadcastId, setEditingBroadcastId] = useState<string | null>(null);
+  const [editingOriginalDate, setEditingOriginalDate] = useState<string | null>(null);
 
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
@@ -94,6 +97,22 @@ export default function AdminUsersPage() {
       setUsers(DEFAULT_USERS);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchBroadcasts = async () => {
+    try {
+      let base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+      if (!base.endsWith("/api")) base += "/api";
+      const res = await fetch(`${base}/admin/broadcasts`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.broadcasts)) {
+          setBroadcasts(data.broadcasts);
+        }
+      }
+    } catch {
+      // Ignore background fetch error
     }
   };
 
@@ -137,7 +156,25 @@ export default function AdminUsersPage() {
     showToast("Signed out successfully", "success");
   };
 
-  // Send Broadcast Announcement to Telegram
+  // Switch to editing an existing broadcast
+  const startEditBroadcast = (item: any) => {
+    setEditingBroadcastId(item.id);
+    setEditingOriginalDate(item.createdAt);
+    setBroadcastMessage(item.message);
+    setTargetAudience(item.targetAudience || "ALL");
+    setBroadcastError("");
+    setBroadcastResult(null);
+  };
+
+  const cancelEditBroadcast = () => {
+    setEditingBroadcastId(null);
+    setEditingOriginalDate(null);
+    setBroadcastMessage("");
+    setBroadcastError("");
+    setBroadcastResult(null);
+  };
+
+  // Send or Edit Broadcast Announcement to Telegram
   const handleSendBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!broadcastMessage.trim()) {
@@ -175,37 +212,67 @@ export default function AdminUsersPage() {
         bodyPayload.pinCode = loginPin;
       }
 
-      const res = await fetch(`${base}/admin/broadcast`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(bodyPayload),
-      });
+      if (editingBroadcastId) {
+        // Edit Mode: PUT /api/admin/broadcasts/:id
+        const res = await fetch(`${base}/admin/broadcasts/${editingBroadcastId}`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify(bodyPayload),
+        });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Failed to broadcast message (HTTP ${res.status})`);
-      }
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to edit broadcast (HTTP ${res.status})`);
+        }
 
-      setBroadcastResult(data);
-      const targetLabel =
-        targetAudience === "ALL"
-          ? "staff member(s) (Admins & Cashiers)"
-          : targetAudience === "ADMINS"
-          ? "admin(s)"
-          : "cashier(s)";
-
-      if (data.sentCount > 0) {
+        setBroadcastResult(data);
         showToast(
-          `📢 Broadcast successfully delivered to ${data.sentCount} ${targetLabel} on Telegram!`,
+          `📢 Broadcast updated in Telegram for ${data.updatedCount} staff member(s)!`,
           "success"
         );
+        fetchBroadcasts();
         setTimeout(() => {
-          setShowBroadcastModal(false);
+          setEditingBroadcastId(null);
+          setEditingOriginalDate(null);
           setBroadcastMessage("");
           setBroadcastResult(null);
+          setShowBroadcastModal(false);
         }, 2200);
       } else {
-        showToast("No registered Telegram users found to receive broadcast.", "error");
+        // Create Mode: POST /api/admin/broadcast
+        const res = await fetch(`${base}/admin/broadcast`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(bodyPayload),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to broadcast message (HTTP ${res.status})`);
+        }
+
+        setBroadcastResult(data);
+        const targetLabel =
+          targetAudience === "ALL"
+            ? "staff member(s) (Admins & Cashiers)"
+            : targetAudience === "ADMINS"
+            ? "admin(s)"
+            : "cashier(s)";
+
+        if (data.sentCount > 0) {
+          showToast(
+            `📢 Broadcast successfully delivered to ${data.sentCount} ${targetLabel} on Telegram!`,
+            "success"
+          );
+          fetchBroadcasts();
+          setTimeout(() => {
+            setShowBroadcastModal(false);
+            setBroadcastMessage("");
+            setBroadcastResult(null);
+          }, 2200);
+        } else {
+          showToast("No registered Telegram users found to receive broadcast.", "error");
+        }
       }
     } catch (err: any) {
       setBroadcastError(err.message || "Failed to broadcast message to Telegram.");
@@ -216,6 +283,7 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     fetchUsers();
+    fetchBroadcasts();
 
     // Check existing owner token on load
     const token = typeof window !== "undefined"
@@ -270,6 +338,7 @@ export default function AdminUsersPage() {
             onClick={() => {
               setBroadcastError("");
               setBroadcastResult(null);
+              fetchBroadcasts();
               setShowBroadcastModal(true);
             }}
             className="btn-broadcast"
@@ -502,7 +571,7 @@ export default function AdminUsersPage() {
       {/* ── Owner Broadcast Modal ── */}
       {showBroadcastModal && (
         <div className="modal-overlay" onClick={() => !broadcasting && setShowBroadcastModal(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" style={{ maxWidth: "540px" }} onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px" }}>
               <div
@@ -510,28 +579,70 @@ export default function AdminUsersPage() {
                   width: "44px",
                   height: "44px",
                   borderRadius: "12px",
-                  background: "#eff6ff",
-                  color: "#2563eb",
+                  background: editingBroadcastId ? "#fef3c7" : "#eff6ff",
+                  color: editingBroadcastId ? "#d97706" : "#2563eb",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   flexShrink: 0,
                 }}
               >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
-                </svg>
+                {editingBroadcastId ? (
+                  /* Pencil / Edit SVG */
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 20h9"/>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                  </svg>
+                ) : (
+                  /* Megaphone SVG */
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  </svg>
+                )}
               </div>
               <div>
                 <h3 style={{ fontSize: "17px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                  Owner Broadcast Announcement
+                  {editingBroadcastId ? "Edit Broadcast Announcement" : "Owner Broadcast Announcement"}
                 </h3>
                 <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0 0" }}>
-                  Direct notification to registered staff via Telegram bot
+                  {editingBroadcastId
+                    ? "Edits will immediately update the live message in Telegram for staff"
+                    : "Direct notification to registered staff via Telegram bot"}
                 </p>
               </div>
             </div>
+
+            {/* Active Edit Mode Banner */}
+            {editingBroadcastId && (
+              <div className="editing-banner">
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span>✏️</span>
+                  <div>
+                    <strong>Editing Mode Active</strong>
+                    <div style={{ fontSize: "11.5px", opacity: 0.9 }}>
+                      Updating message across Telegram recipients
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={cancelEditBroadcast}
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #fcd34d",
+                    borderRadius: "6px",
+                    padding: "4px 8px",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    color: "#78350f",
+                    cursor: "pointer",
+                  }}
+                >
+                  Cancel Edit
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleSendBroadcast}>
               {/* Error Notice */}
@@ -544,46 +655,52 @@ export default function AdminUsersPage() {
               {/* Delivery Stats Feedback */}
               {broadcastResult && (
                 <div style={{ background: "#f0fdf4", border: "1px solid #86efac", color: "#166534", padding: "10px 12px", borderRadius: "10px", fontSize: "13px", marginBottom: "14px" }}>
-                  ✅ <b>Delivered:</b> {broadcastResult.sentCount} of {broadcastResult.totalTargeted} staff member(s) received your Telegram message!
+                  {editingBroadcastId ? (
+                    <>✅ <b>Updated:</b> Broadcast message edited in Telegram for {broadcastResult.updatedCount} staff member(s)!</>
+                  ) : (
+                    <>✅ <b>Delivered:</b> {broadcastResult.sentCount} of {broadcastResult.totalTargeted} staff member(s) received your Telegram message!</>
+                  )}
                   {broadcastResult.failedCount > 0 && ` (${broadcastResult.failedCount} unreachable)`}
                 </div>
               )}
 
-              {/* Audience Selector */}
-              <div style={{ marginBottom: "14px" }}>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>
-                  Target Audience
-                </label>
-                <div className="audience-group">
-                  <button
-                    type="button"
-                    onClick={() => setTargetAudience("ALL")}
-                    className={`audience-pill ${targetAudience === "ALL" ? "audience-pill-active" : ""}`}
-                  >
-                    👥 All Staff (Admins & Cashiers)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTargetAudience("ADMINS")}
-                    className={`audience-pill ${targetAudience === "ADMINS" ? "audience-pill-active" : ""}`}
-                  >
-                    🛡️ Admins Only
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTargetAudience("CASHIER")}
-                    className={`audience-pill ${targetAudience === "CASHIER" ? "audience-pill-active" : ""}`}
-                  >
-                    👤 Cashiers Only
-                  </button>
+              {/* Audience Selector (only in Create mode) */}
+              {!editingBroadcastId && (
+                <div style={{ marginBottom: "14px" }}>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "6px" }}>
+                    Target Audience
+                  </label>
+                  <div className="audience-group">
+                    <button
+                      type="button"
+                      onClick={() => setTargetAudience("ALL")}
+                      className={`audience-pill ${targetAudience === "ALL" ? "audience-pill-active" : ""}`}
+                    >
+                      👥 All Staff (Admins & Cashiers)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTargetAudience("ADMINS")}
+                      className={`audience-pill ${targetAudience === "ADMINS" ? "audience-pill-active" : ""}`}
+                    >
+                      🛡️ Admins Only
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTargetAudience("CASHIER")}
+                      className={`audience-pill ${targetAudience === "CASHIER" ? "audience-pill-active" : ""}`}
+                    >
+                      👤 Cashiers Only
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Message Box */}
               <div style={{ marginBottom: "14px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                   <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>
-                    Announcement Message
+                    {editingBroadcastId ? "Updated Announcement Text" : "Announcement Message"}
                   </label>
                   <span style={{ fontSize: "11px", color: broadcastMessage.length > 3900 ? "#dc2626" : "#94a3b8" }}>
                     {broadcastMessage.length} / 4000
@@ -593,7 +710,7 @@ export default function AdminUsersPage() {
                   className="broadcast-textarea"
                   value={broadcastMessage}
                   onChange={(e) => setBroadcastMessage(e.target.value)}
-                  placeholder="Type your announcement to all registered staff (e.g., 'Reminder: Please verify all CBE and Telebirr receipts carefully before handing out items.')..."
+                  placeholder="Type your announcement to registered staff..."
                   required
                   maxLength={4000}
                 />
@@ -670,12 +787,15 @@ export default function AdminUsersPage() {
                 </div>
               )}
 
-              {/* Modal Buttons */}
+              {/* Modal Action Buttons */}
               <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
                 <button
                   type="button"
                   disabled={broadcasting}
-                  onClick={() => setShowBroadcastModal(false)}
+                  onClick={() => {
+                    cancelEditBroadcast();
+                    setShowBroadcastModal(false);
+                  }}
                   className="btn-refresh"
                 >
                   Cancel
@@ -686,6 +806,9 @@ export default function AdminUsersPage() {
                   className="btn-broadcast"
                   style={{
                     padding: "10px 20px",
+                    background: editingBroadcastId
+                      ? "linear-gradient(135deg, #d97706 0%, #b45309 100%)"
+                      : undefined,
                     cursor: broadcasting || !broadcastMessage.trim() ? "not-allowed" : "pointer",
                     opacity: broadcasting || !broadcastMessage.trim() ? 0.6 : 1,
                   }}
@@ -695,16 +818,74 @@ export default function AdminUsersPage() {
                       <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
                       </svg>
-                      <span>Sending Broadcast...</span>
+                      <span>{editingBroadcastId ? "Updating in Telegram..." : "Sending Broadcast..."}</span>
                     </>
                   ) : (
                     <>
-                      <span>Send Broadcast 🚀</span>
+                      <span>{editingBroadcastId ? "Update in Telegram ✏️" : "Send Broadcast 🚀"}</span>
                     </>
                   )}
                 </button>
               </div>
             </form>
+
+            {/* ── Recent Broadcasts History & Edit List ── */}
+            {broadcasts.length > 0 && (
+              <div className="broadcast-history-card">
+                <div className="broadcast-history-title">
+                  <span>Sent Broadcasts ({broadcasts.length})</span>
+                  <span style={{ fontSize: "11px", fontWeight: 500, color: "#64748b", textTransform: "none" }}>
+                    Tap "Edit" to modify message in Telegram
+                  </span>
+                </div>
+                <div className="broadcast-history-list">
+                  {broadcasts.map((b) => (
+                    <div
+                      key={b.id}
+                      className="broadcast-history-item"
+                      style={{
+                        borderColor: editingBroadcastId === b.id ? "#3b82f6" : undefined,
+                        background: editingBroadcastId === b.id ? "#eff6ff" : undefined,
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px", marginBottom: "6px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                          <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 6px", borderRadius: "4px", background: "#e2e8f0", color: "#334155" }}>
+                            {b.targetAudience === "ALL" ? "👥 All Staff" : b.targetAudience === "ADMINS" ? "🛡️ Admins" : "👤 Cashiers"}
+                          </span>
+                          <span style={{ fontSize: "11px", color: "#64748b" }}>
+                            {new Date(b.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                          {b.editCount > 0 && (
+                            <span style={{ fontSize: "10.5px", fontWeight: 700, padding: "1px 5px", borderRadius: "4px", background: "#fef3c7", color: "#92400e" }}>
+                              ✏️ Edited
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => startEditBroadcast(b)}
+                          className="btn-edit-small"
+                          title="Edit this broadcast in Telegram"
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 20h9"/>
+                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                          </svg>
+                          <span>Edit</span>
+                        </button>
+                      </div>
+                      <p style={{ margin: 0, fontSize: "12.5px", color: "#334155", lineHeight: "1.4", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                        {b.message.length > 140 ? `${b.message.substring(0, 140)}...` : b.message}
+                      </p>
+                      <div style={{ marginTop: "6px", fontSize: "11px", color: "#64748b" }}>
+                        Delivered to {b.sentCount || b.recipients?.length || 0} staff members
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

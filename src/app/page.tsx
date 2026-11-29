@@ -46,14 +46,6 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<RegisteredUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [userToDelete, setUserToDelete] = useState<RegisteredUser | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
-
-  const showToast = (message: string, type: "success" | "error" = "success") => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
-  };
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -80,48 +72,6 @@ export default function AdminUsersPage() {
       setUsers(DEFAULT_USERS);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!userToDelete) return;
-    setDeleting(true);
-
-    try {
-      let base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/+$/, "");
-      if (!base.endsWith("/api")) {
-        base += "/api";
-      }
-
-      const token = typeof window !== "undefined" ? localStorage.getItem("cf_token") || localStorage.getItem("admin_token") : null;
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-      if (process.env.NEXT_PUBLIC_CHECK_API_KEY) {
-        headers["x-api-key"] = process.env.NEXT_PUBLIC_CHECK_API_KEY;
-      }
-
-      const res = await fetch(`${base}/users/${userToDelete.id}`, {
-        method: "DELETE",
-        headers,
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        throw new Error(data.error || `HTTP ${res.status}: Failed to delete user`);
-      }
-
-      setUsers((prev) => prev.filter((u) => u.id !== userToDelete.id));
-      showToast(`User ${userToDelete.fullName} has been deleted. Access revoked immediately everywhere.`, "success");
-      setUserToDelete(null);
-    } catch (err: any) {
-      showToast(err.message || "Failed to delete user", "error");
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -263,13 +213,12 @@ export default function AdminUsersPage() {
                   <th>Register Name</th>
                   <th>Phone Number</th>
                   <th style={{ textAlign: "right" }}>Registered Date</th>
-                  <th style={{ textAlign: "center", width: "110px" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="empty-state">
+                    <td colSpan={4} className="empty-state">
                       <h3>No people found</h3>
                       <p>Try searching with another name or phone number.</p>
                     </td>
@@ -321,24 +270,6 @@ export default function AdminUsersPage() {
                             })
                           : "—"}
                       </td>
-
-                      {/* Actions: Delete button */}
-                      <td style={{ textAlign: "center" }}>
-                        <button
-                          type="button"
-                          onClick={() => setUserToDelete(person)}
-                          className="btn-delete"
-                          title={`Delete ${person.fullName}`}
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M3 6h18"/>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                            <line x1="10" y1="11" x2="10" y2="17"/>
-                            <line x1="14" y1="11" x2="14" y2="17"/>
-                          </svg>
-                          <span>Delete</span>
-                        </button>
-                      </td>
                     </tr>
                   ))
                 )}
@@ -347,113 +278,6 @@ export default function AdminUsersPage() {
           </div>
         </div>
       </main>
-
-      {/* ── Delete Confirmation Modal ── */}
-      {userToDelete && (
-        <div className="modal-overlay" onClick={() => !deleting && setUserToDelete(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px" }}>
-              <div
-                style={{
-                  width: "44px",
-                  height: "44px",
-                  borderRadius: "12px",
-                  background: "#fee2e2",
-                  color: "#dc2626",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                  <line x1="12" y1="9" x2="12" y2="13"/>
-                  <line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-              </div>
-              <div>
-                <h3 style={{ fontSize: "17px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                  Delete User Account?
-                </h3>
-                <p style={{ fontSize: "12.5px", color: "#64748b", margin: "2px 0 0" }}>
-                  Action is permanent for account access.
-                </p>
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: "12px",
-                padding: "14px",
-                marginBottom: "16px",
-                fontSize: "13.5px",
-                color: "#334155",
-                lineHeight: "1.5",
-              }}
-            >
-              <div style={{ fontWeight: 700, color: "#0f172a" }}>{userToDelete.fullName}</div>
-              <div style={{ color: "#64748b", fontSize: "12.5px", marginTop: "2px" }}>
-                Role: <span style={{ fontWeight: 600, color: "#0f172a" }}>{userToDelete.role || "USER"}</span> • Phone: {userToDelete.phone}
-              </div>
-              <p style={{ marginTop: "10px", color: "#dc2626", fontSize: "12.5px", fontWeight: 500 }}>
-                ⚠️ This user will immediately lose access everywhere (Telegram bot, Mini App, and web portal). Verification records are preserved.
-              </p>
-            </div>
-
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setUserToDelete(null)}
-                className="btn-refresh"
-                style={{ padding: "10px 16px" }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={confirmDelete}
-                style={{
-                  padding: "10px 18px",
-                  borderRadius: "10px",
-                  background: "#dc2626",
-                  color: "#ffffff",
-                  border: "none",
-                  fontWeight: 700,
-                  fontSize: "13px",
-                  cursor: deleting ? "not-allowed" : "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                }}
-              >
-                {deleting ? (
-                  <>
-                    <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-                    </svg>
-                    <span>Deleting...</span>
-                  </>
-                ) : (
-                  <span>Yes, Delete Account</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Toast Notification ── */}
-      {toast && (
-        <div className={`admin-toast ${toast.type === "success" ? "admin-toast-success" : "admin-toast-error"}`}>
-          <span>{toast.type === "success" ? "✓" : "⚠️"}</span>
-          <span>{toast.message}</span>
-        </div>
-      )}
     </div>
   );
 }

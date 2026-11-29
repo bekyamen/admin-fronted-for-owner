@@ -132,7 +132,7 @@ export default function SupportContent({ onBack }: SupportContentProps) {
 
   const telegramDisplay = SUPPORT_CONFIG.telegramUsername.startsWith("@")
     ? SUPPORT_CONFIG.telegramUsername
-    : `@${SUPPORT_CONFIG.telegramUsername}`;
+    : `${SUPPORT_CONFIG.telegramUsername}`;
 
   return (
     <div style={{ maxWidth: "800px", margin: "0 auto" }}>

@@ -16,7 +16,7 @@ export interface SupportConfig {
 }
 
 export const SUPPORT_CONFIG: SupportConfig = {
-  telegramUsername: "@bekyT",
+  telegramUsername: "",
   telegramUrl: "https://t.me/bekyT",
   phoneNumber: "+251940395625",
   phoneDisplay: "+251940395625",

@@ -50,54 +50,9 @@ export default function AdminUsersPage() {
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
-  // Optional Owner Authentication state
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [showLoginModal, setShowLoginModal] = useState(false);
-  const [loginPhone, setLoginPhone] = useState("0911235625");
-  const [loginPin, setLoginPin] = useState("");
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState("");
-
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
-  };
-
-  const handleOwnerLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginLoading(true);
-    setLoginError("");
-    try {
-      let base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/+$/, "");
-      if (!base.endsWith("/api")) base += "/api";
-      const res = await fetch(`${base}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: loginPhone, pinCode: loginPin }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Login failed");
-      if (typeof window !== "undefined") {
-        localStorage.setItem("admin_token", data.token);
-        localStorage.setItem("cf_token", data.token);
-      }
-      setCurrentUser(data.user);
-      setShowLoginModal(false);
-      showToast(`Signed in as ${data.user.fullName} (${data.user.role})`, "success");
-    } catch (err: any) {
-      setLoginError(err.message || "Failed to sign in");
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
-  const handleLogout = () => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("admin_token");
-      localStorage.removeItem("cf_token");
-    }
-    setCurrentUser(null);
-    showToast("Signed out successfully", "success");
   };
 
   const fetchUsers = async () => {
@@ -139,13 +94,14 @@ export default function AdminUsersPage() {
       }
 
       const token = typeof window !== "undefined" ? localStorage.getItem("cf_token") || localStorage.getItem("admin_token") : null;
-      const apiKey = process.env.NEXT_PUBLIC_CHECK_API_KEY || "chk_U6MoM2de6anzFROlKKToRPJvfk85MxY6FwX3DtOC";
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
-        "x-api-key": apiKey,
       };
       if (token) {
         headers["Authorization"] = `Bearer ${token}`;
+      }
+      if (process.env.NEXT_PUBLIC_CHECK_API_KEY) {
+        headers["x-api-key"] = process.env.NEXT_PUBLIC_CHECK_API_KEY;
       }
 
       const res = await fetch(`${base}/users/${userToDelete.id}`, {
@@ -171,21 +127,6 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     fetchUsers();
-
-    // Check if owner was previously signed in
-    const token = typeof window !== "undefined" ? localStorage.getItem("cf_token") || localStorage.getItem("admin_token") : null;
-    if (token) {
-      let base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/+$/, "");
-      if (!base.endsWith("/api")) base += "/api";
-      fetch(`${base}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.user) setCurrentUser(data.user);
-        })
-        .catch(() => {});
-    }
   }, []);
 
   const filteredUsers = useMemo(() => {
@@ -216,49 +157,6 @@ export default function AdminUsersPage() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          {currentUser ? (
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "6px 12px",
-                  borderRadius: "8px",
-                  background: "#eff6ff",
-                  border: "1px solid #bfdbfe",
-                  fontSize: "12.5px",
-                  fontWeight: 600,
-                  color: "#1d4ed8",
-                }}
-              >
-                <span>🛡️ {currentUser.fullName} ({currentUser.role})</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="btn-refresh"
-                style={{ color: "#dc2626", borderColor: "#fecaca" }}
-              >
-                Sign Out
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowLoginModal(true)}
-              className="btn-refresh"
-              style={{ color: "#2563eb", borderColor: "#bfdbfe", background: "#eff6ff" }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                <polyline points="10 17 15 12 10 7"/>
-                <line x1="15" y1="12" x2="3" y2="12"/>
-              </svg>
-              <span>Owner Sign In</span>
-            </button>
-          )}
-
           <Link
             href="/support"
             className="btn-refresh"
@@ -545,120 +443,6 @@ export default function AdminUsersPage() {
                 )}
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Owner Login Modal ── */}
-      {showLoginModal && (
-        <div className="modal-overlay" onClick={() => !loginLoading && setShowLoginModal(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px" }}>
-              <div
-                style={{
-                  width: "44px",
-                  height: "44px",
-                  borderRadius: "12px",
-                  background: "#eff6ff",
-                  color: "#2563eb",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                </svg>
-              </div>
-              <div>
-                <h3 style={{ fontSize: "17px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                  Owner Authentication
-                </h3>
-                <p style={{ fontSize: "12.5px", color: "#64748b", margin: "2px 0 0" }}>
-                  Sign in with your Owner phone number & PIN
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleOwnerLogin}>
-              {loginError && (
-                <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", color: "#b91c1c", padding: "10px 12px", borderRadius: "10px", fontSize: "13px", marginBottom: "14px" }}>
-                  {loginError}
-                </div>
-              )}
-
-              <div style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "4px" }}>
-                  Phone Number
-                </label>
-                <input
-                  type="text"
-                  value={loginPhone}
-                  onChange={(e) => setLoginPhone(e.target.value)}
-                  placeholder="0911235625"
-                  required
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "14px",
-                    outline: "none",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
-
-              <div style={{ marginBottom: "18px" }}>
-                <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "4px" }}>
-                  PIN Code / Password
-                </label>
-                <input
-                  type="password"
-                  value={loginPin}
-                  onChange={(e) => setLoginPin(e.target.value)}
-                  placeholder="Enter PIN"
-                  required
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: "10px",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "14px",
-                    outline: "none",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
-
-              <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-                <button
-                  type="button"
-                  disabled={loginLoading}
-                  onClick={() => setShowLoginModal(false)}
-                  className="btn-refresh"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loginLoading}
-                  style={{
-                    padding: "10px 18px",
-                    borderRadius: "10px",
-                    background: "#2563eb",
-                    color: "#ffffff",
-                    border: "none",
-                    fontWeight: 700,
-                    fontSize: "13px",
-                    cursor: loginLoading ? "not-allowed" : "pointer",
-                  }}
-                >
-                  {loginLoading ? "Signing In..." : "Sign In"}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

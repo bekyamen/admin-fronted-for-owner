@@ -66,6 +66,7 @@ export default function AdminUsersPage() {
   const [broadcasts, setBroadcasts] = useState<any[]>([]);
   const [editingBroadcastId, setEditingBroadcastId] = useState<string | null>(null);
   const [editingOriginalDate, setEditingOriginalDate] = useState<string | null>(null);
+  const [deletingBroadcastId, setDeletingBroadcastId] = useState<string | null>(null);
 
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
@@ -172,6 +173,66 @@ export default function AdminUsersPage() {
     setBroadcastMessage("");
     setBroadcastError("");
     setBroadcastResult(null);
+  };
+
+  // Delete Broadcast Announcement from Telegram and storage
+  const handleDeleteBroadcast = async (broadcastId: string) => {
+    if (
+      !confirm(
+        "Are you sure you want to delete this broadcast announcement? The message will be deleted from the Telegram bot for all staff recipients."
+      )
+    ) {
+      return;
+    }
+
+    setDeletingBroadcastId(broadcastId);
+    try {
+      let base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+      if (!base.endsWith("/api")) base += "/api";
+
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("admin_token") || localStorage.getItem("cf_token")
+          : null;
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const bodyPayload: any = {};
+      if (!token) {
+        bodyPayload.phone = loginPhone;
+        bodyPayload.pinCode = loginPin;
+      }
+
+      const res = await fetch(`${base}/admin/broadcasts/${broadcastId}`, {
+        method: "DELETE",
+        headers,
+        body: JSON.stringify(bodyPayload),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || `Failed to delete broadcast (HTTP ${res.status})`);
+      }
+
+      if (editingBroadcastId === broadcastId) {
+        cancelEditBroadcast();
+      }
+
+      setBroadcasts((prev) => prev.filter((b) => b.id !== broadcastId));
+      showToast(
+        `🗑️ Broadcast deleted from Telegram bot for ${data.deletedCount ?? 0} staff member(s)!`,
+        "success"
+      );
+    } catch (err: any) {
+      showToast(err.message || "Failed to delete broadcast announcement.", "error");
+    } finally {
+      setDeletingBroadcastId(null);
+    }
   };
 
   // Send or Edit Broadcast Announcement to Telegram
@@ -862,18 +923,41 @@ export default function AdminUsersPage() {
                             </span>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => startEditBroadcast(b)}
-                          className="btn-edit-small"
-                          title="Edit this broadcast in Telegram"
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M12 20h9"/>
-                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-                          </svg>
-                          <span>Edit</span>
-                        </button>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <button
+                            type="button"
+                            onClick={() => startEditBroadcast(b)}
+                            className="btn-edit-small"
+                            title="Edit this broadcast in Telegram"
+                          >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 20h9"/>
+                              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                            </svg>
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingBroadcastId === b.id}
+                            onClick={() => handleDeleteBroadcast(b.id)}
+                            className="btn-delete-small"
+                            title="Delete this broadcast from Telegram"
+                          >
+                            {deletingBroadcastId === b.id ? (
+                              <svg className="animate-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                              </svg>
+                            ) : (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                <line x1="10" y1="11" x2="10" y2="17"/>
+                                <line x1="14" y1="11" x2="14" y2="17"/>
+                              </svg>
+                            )}
+                            <span>{deletingBroadcastId === b.id ? "Deleting..." : "Delete"}</span>
+                          </button>
+                        </div>
                       </div>
                       <p style={{ margin: 0, fontSize: "12.5px", color: "#334155", lineHeight: "1.4", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                         {b.message.length > 140 ? `${b.message.substring(0, 140)}...` : b.message}

@@ -494,6 +494,32 @@ body {
   color: #1d4ed8;
 }
 
+.btn-delete-small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.btn-delete-small:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #b91c1c;
+}
+
+.btn-delete-small:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* ── Toast ── */
 .admin-toast {
   position: fixed;

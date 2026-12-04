@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import BillingAdminPanel from "@/components/BillingAdminPanel";
 
 interface RegisteredUser {
   id: string;
@@ -458,6 +459,26 @@ export default function AdminUsersPage() {
           )}
 
           <Link
+            href="/activity"
+            className="btn-refresh"
+            style={{
+              textDecoration: "none",
+              color: "#1d4ed8",
+              background: "#eff6ff",
+              borderColor: "#bfdbfe",
+              fontWeight: 700,
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 3v18h18" />
+              <path d="M18 17V9" />
+              <path d="M13 17V5" />
+              <path d="M8 17v-3" />
+            </svg>
+            <span>User Activity &amp; Usage</span>
+          </Link>
+
+          <Link
             href="/support"
             className="btn-refresh"
             style={{ textDecoration: "none", color: "#334155" }}
@@ -627,6 +648,9 @@ export default function AdminUsersPage() {
             </table>
           </div>
         </div>
+
+        {/* ── Plans, Usage & Revenue Admin Panel ── */}
+        <BillingAdminPanel showToast={showToast} />
       </main>
 
       {/* ── Owner Broadcast Modal ── */}
